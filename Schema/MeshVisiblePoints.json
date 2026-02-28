@@ -1,0 +1,18 @@
+{
+  "organ_name": "<organ_name>",
+  "organ_dir": "<organ_dir>",
+  "json": "<json_path>",
+  "img_size": ["<height>", "<width>"],
+  "patch_size": "<patch_size>",
+  "rmse": "<rmse>",
+  "items": [
+    {
+      "2d": ["<norm_x>", "<norm_y>"],
+      "3d": ["<x>", "<y>", "<z>"],
+      "vertex_idx_liver": "<vertex_idx_liver>",
+      "vertex_idx_global": "<vertex_idx_global>",
+      "pixel": ["<pixel_x>", "<pixel_y>"],
+      "patch_idx": "<patch_idx>"
+    }
+  ]
+}

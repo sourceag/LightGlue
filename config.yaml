@@ -1,0 +1,25 @@
+# =============== 伪标签生成配置文件 ===============
+
+device: "auto"
+resize_size: [225, 400]
+filter_threshold: 0.1
+score_threshold: 0.3
+min_pseudo_labels: 10
+src_dir: "src"
+output_dir: "src/pseudo_labels"
+
+annotation_schema: "Schema/MeshVisiblePoints.json"
+output_schema: "Schema/MeshVisiblePoints.json"
+
+directories:
+  - images: "1_liver/original_after_ct"
+    annotations: "build/original_after_ct1"
+    output: "original_after_ct1"
+  - images: "1_liver/original_after_ct2"
+    annotations: "build/original_after_ct2"
+    output: "original_after_ct2"
+  - images: "1_liver/original_before_ct"
+    annotations: "build/original_before_ct"
+    output: "original_before_ct"
+
+max_num_keypoints: 2048

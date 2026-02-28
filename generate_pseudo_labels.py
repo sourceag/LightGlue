@@ -182,19 +182,15 @@ def load_annotations(annotation_path: Path, schema: Dict) -> Tuple[Optional[List
     
     if schema['structure'] == 'array':
         annotations = data
-        img_size = schema['default_img_size']
     else:
         data_path = schema['data_path']
         if data_path:
             annotations = data.get(data_path, [])
         else:
             annotations = []
-        
-        img_size_field = schema['img_size_field']
-        if img_size_field:
-            img_size = data.get(img_size_field, schema['default_img_size'])
-        else:
-            img_size = schema['default_img_size']
+    
+    # 始终使用配置文件中的 resize_size，不读取标注数据中的尺寸
+    img_size = RESIZE_SIZE
     
     return annotations, img_size, data
 
@@ -506,7 +502,6 @@ def process_directory(dir_config: Dict[str, str]) -> None:
             # 数组格式 - 使用 OUTPUT_SCHEMA
             used_schema = OUTPUT_SCHEMA
             annotations = data
-            img_size = used_schema['default_img_size']
         else:
             # 对象格式 - 使用 ANNOTATION_SCHEMA
             used_schema = ANNOTATION_SCHEMA
@@ -515,12 +510,9 @@ def process_directory(dir_config: Dict[str, str]) -> None:
                 annotations = data.get(data_path, [])
             else:
                 annotations = []
-            
-            img_size_field = used_schema['img_size_field']
-            if img_size_field:
-                img_size = data.get(img_size_field, used_schema['default_img_size'])
-            else:
-                img_size = used_schema['default_img_size']
+        
+        # 始终使用配置文件中的 resize_size，不读取标注数据中的尺寸
+        img_size = RESIZE_SIZE
         
         return annotations, img_size, data, used_schema
     
@@ -650,16 +642,8 @@ def process_directory(dir_config: Dict[str, str]) -> None:
                             target_ann_name = target_img_name.replace('.jpg', '.json')
                             output_path = output_dir / target_ann_name
                             
-                            # 转换为输出格式
-                            output_data = []
-                            for ann_idx, label in enumerate(final_labels):
-                                output_label = {
-                                    '2d': label.get('2d', [0, 0]),
-                                    '3d': label.get('3d', [0, 0, 0]),
-                                    'name': target_img_name,
-                                    'id': ann_idx + 1
-                                }
-                                output_data.append(output_label)
+                            # 转换为输出格式（使用output_schema）
+                            output_data = convert_to_output_format(final_labels, target_img_name, used_schema, OUTPUT_SCHEMA)
                             
                             with open(output_path, 'w', encoding='utf-8') as f:
                                 json.dump(output_data, f, indent=2, ensure_ascii=False)

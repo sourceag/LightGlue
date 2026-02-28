@@ -3,6 +3,8 @@
 /lightglue/weights/
 *-checkpoint.ipynb
 *.pth
+/src/
+*.npy
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

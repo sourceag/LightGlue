@@ -1,0 +1,19 @@
+# label_to_mask 配置文件
+
+# 标签颜色映射
+label_colors:
+  liver: 255  # 肝脏区域颜色值
+  tumor: 128  # 肿瘤区域颜色值（如果需要）
+  vessel: 64   # 血管区域颜色值（如果需要）
+
+# 处理设置
+processing:
+  input_dirs:
+    - "src/1_liver/original_after_ct"
+    - "src/1_liver/original_after_ct2"
+    - "src/1_liver/original_before_ct"
+  
+  output_dirs:
+    - "src/1_liver/masks/original_after_ct"
+    - "src/1_liver/masks/original_after_ct2"
+    - "src/1_liver/masks/original_before_ct"
