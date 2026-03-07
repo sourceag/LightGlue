@@ -8,18 +8,21 @@ min_pseudo_labels: 10
 src_dir: "src"
 output_dir: "src/pseudo_labels"
 
-annotation_schema: "Schema/MeshVisiblePoints.json"
-output_schema: "Schema/MeshVisiblePoints.json"
+annotation_schema: "Schema/ManualAnnotation.json"
+output_schema: "Schema/ManualAnnotation.json"
 
 directories:
-  - images: "1_liver/original_after_ct"
-    annotations: "build/original_after_ct1"
-    output: "original_after_ct1"
-  - images: "1_liver/original_after_ct2"
-    annotations: "build/original_after_ct2"
-    output: "original_after_ct2"
-  - images: "1_liver/original_before_ct"
-    annotations: "build/original_before_ct"
-    output: "original_before_ct"
+  - images: "photo/2_liver/CT后 脏面"
+    annotations: "enhanced_pig2/脏面CT后left"
+    output: "enhanced_json_pig2/脏面CT后left.json"
+  - images: "photo/2_liver/CT前 脏面"
+    annotations: "enhanced_pig2/脏面CT前left"
+    output: "enhanced_json_pig2/脏面CT前left.json"
+  - images: "photo/2_liver/CT前 脏面2"
+    annotations: "enhanced_pig2/脏面CT前left 2"
+    output: "enhanced_json_pig2/脏面CT前left 2.json"
 
 max_num_keypoints: 2048
+
+# 点云文件路径
+point_cloud_path: "src/2nd_norm/Liver.obj"

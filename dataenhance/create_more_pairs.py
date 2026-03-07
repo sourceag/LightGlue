@@ -163,31 +163,16 @@ def estimate_pose(object_points: np.ndarray, image_points: np.ndarray, camera_ma
         (rmat, tvec): 旋转矩阵和平移向量，失败返回(None, None)
     """
     try:
-        # 使用solvePnPRansac估算位姿
-        try:
-            # OpenCV 4.x版本的返回值
-            success, rvec, tvec, inliers = cv2.solvePnPRansac(
-                object_points,
-                image_points,
-                camera_matrix,
-                dist_coeffs,
-                flags=cv2.SOLVEPNP_EPNP
-            )
-        except ValueError:
-            # OpenCV 3.x版本的返回值
-            ret = cv2.solvePnPRansac(
-                object_points,
-                image_points,
-                camera_matrix,
-                dist_coeffs,
-                flags=cv2.SOLVEPNP_EPNP
-            )
-            success = ret[0]
-            rvec = ret[1]
-            tvec = ret[2]
+        # 使用solvePnP估算位姿（与标注软件一致）
+        success, rvec, tvec = cv2.solvePnP(
+            object_points,
+            image_points,
+            camera_matrix,
+            None,
+            flags=cv2.SOLVEPNP_EPNP
+        )
         
         if not success:
-            print("Warning: solvePnPRansac failed")
             return None, None
         
         # 将旋转向量转换为旋转矩阵
@@ -346,7 +331,7 @@ def save_enhanced_labels(output_path: Path, points: List[Dict], output_schema: D
 
 def process_directory(input_dir: Path, output_dir: Path, camera_matrix: np.ndarray, dist_coeffs: np.ndarray, 
                      input_schema: Optional[Dict[str, Any]], output_schema: Optional[Dict[str, Any]], 
-                     window_size: Tuple[int, int], min_points: int):
+                     window_size: Tuple[int, int], min_points: int, point_cloud_path: Path):
     """
     处理目录中的所有JSON文件
     
@@ -387,11 +372,11 @@ def process_directory(input_dir: Path, output_dir: Path, camera_matrix: np.ndarr
                 # 估计位姿
                 rmat, tvec = estimate_pose(object_points, image_points, camera_matrix, dist_coeffs)
                 if rmat is None or tvec is None:
+                    print(f"Warning: solvePnPRansac failed for {json_path}")
                     continue
                 
-                # 加载点云（暂时使用示例点云）
-                obj_path = json_path.parent / 'Liver.obj'  # 假设OBJ文件在同一目录
-                point_cloud = load_point_cloud(obj_path)
+                # 加载点云
+                point_cloud = load_point_cloud(point_cloud_path)
                 
                 # 投影点云
                 projected_points = project_points(point_cloud, rmat, tvec, camera_matrix, window_size)
@@ -424,6 +409,7 @@ def main():
     intrinsics_path = script_dir / config.get('intrinsics_path', '../src/CAM_K.yaml')
     input_schema_path = script_dir / config.get('input_schema_path', '../Schema/MeshVisiblePoints.json')
     output_schema_path = script_dir / config.get('output_schema_path', '../Schema/MeshVisiblePoints.json')
+    point_cloud_path = script_dir / config.get('point_cloud_path', '../src/Liver.obj')
     
     window_size = config.get('window_size', {})
     window_width = window_size.get('width', 400)
@@ -447,12 +433,13 @@ def main():
     print(f"Output root: {output_root}")
     print(f"Window size: {window_width}x{window_height}")
     print(f"Min points: {min_points}")
+    print(f"Point cloud path: {point_cloud_path}")
     
     # 处理目录
     if input_root.exists():
         process_directory(input_root, output_root, camera_matrix, dist_coeffs, 
                          input_schema, output_schema, 
-                         (window_width, window_height), min_points)
+                         (window_width, window_height), min_points, point_cloud_path)
     else:
         print(f"Error: Input root directory not found: {input_root}")
     

@@ -1,15 +1,15 @@
 # =================== 数据增强配置文件 ===================
 
 # 输入输出目录
-input_root: "../src"
-output_root: "../src/enhanced_labels"
+input_root: "../src/pig2"
+output_root: "../src/enhanced_pig2"
 
 # 相机内参文件路径
 intrinsics_path: "../src/CAM_K.yaml"
 
 # Schema文件路径
-input_schema_path: "../Schema/MeshVisiblePoints.json"
-output_schema_path: "../Schema/MeshVisiblePoints.json"
+input_schema_path: "../Schema/ManualAnnotation.json"
+output_schema_path: "../Schema/ManualAnnotation.json"
 
 # 目标窗口尺寸
 window_size:
@@ -18,3 +18,6 @@ window_size:
 
 # 处理配置
 min_points: 4  # 位姿估计所需最小点数
+
+# 点云文件路径
+point_cloud_path: "../src/2nd_norm/Liver.obj"  # 点云文件路径

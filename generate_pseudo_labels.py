@@ -145,7 +145,7 @@ OUTPUT_SCHEMA_PATH = config.get('output_schema')
 
 # 相机内参和点云文件路径
 CAMERA_INTRINSICS_PATH = SRC_DIR / 'CAM_K.yaml'
-POINT_CLOUD_PATH = SRC_DIR / 'Liver.obj'
+POINT_CLOUD_PATH = Path(config.get('point_cloud_path', 'src/Liver.obj'))
 
 # 加载标注格式 schema
 ANNOTATION_SCHEMA = load_annotation_schema(ANNOTATION_SCHEMA_PATH)
@@ -158,6 +158,7 @@ print('\nLoading camera intrinsics and point cloud...')
 camera_intrinsics = load_camera_intrinsics(CAMERA_INTRINSICS_PATH)
 point_cloud = load_point_cloud(POINT_CLOUD_PATH)
 print(f'Loaded camera intrinsics: fx={camera_intrinsics["fx"]}, fy={camera_intrinsics["fy"]}, cx={camera_intrinsics["cx"]}, cy={camera_intrinsics["cy"]}')
+print(f'Loaded point cloud from: {POINT_CLOUD_PATH}')
 print(f'Loaded point cloud: {len(point_cloud)} vertices')
 
 # 创建输出目录结构
