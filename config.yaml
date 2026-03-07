@@ -3,7 +3,7 @@
 device: "auto"
 resize_size: [225, 400]
 filter_threshold: 0.1
-score_threshold: 0.3
+score_threshold: 0.6
 min_pseudo_labels: 10
 src_dir: "src"
 output_dir: "src/pseudo_labels"

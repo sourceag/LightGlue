@@ -1,0 +1,16 @@
+# =================== 位姿估计配置文件 ===================
+
+# 输入输出目录
+input_dir: "../src/pseudo_labels"
+output_dir: "../src/poses"
+
+# 相机内参文件路径
+intrinsics_path: "../src/CAM_K.yaml"
+
+# Schema文件路径（可选）
+schema_path: "../Schema/MeshVisiblePoints.json"
+
+# 图像尺寸（用于坐标转换）
+image_size:
+  width: 400
+  height: 225

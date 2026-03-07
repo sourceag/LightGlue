@@ -6,9 +6,18 @@ import os
 from pathlib import Path
 from typing import Tuple, Optional, Union, List, Dict, Any
 
-# Image dimensions
+# 全局变量
 IMG_WIDTH = 400
 IMG_HEIGHT = 225
+
+# 加载配置文件
+def load_config(config_path: str = 'pose_estimation_config.yaml') -> Dict[str, Any]:
+    """
+    加载并解析 YAML 配置文件。
+    """
+    with open(config_path, 'r', encoding='utf-8') as f:
+        config = yaml.safe_load(f)
+    return config
 
 # =================== Schema Parsing Functions ===================
 def parse_schema(schema_data: Union[List[Dict], Dict]) -> Dict[str, Any]:
@@ -309,51 +318,45 @@ def main():
     """
     Main function
     """
-    import argparse
-    
     script_dir = Path(__file__).parent
     project_root = script_dir.parent
     
-    parser = argparse.ArgumentParser(description='Pose estimation from 2D-3D correspondences')
-    parser.add_argument('--input', type=str, 
-                        default=str(project_root / 'src' / 'pseudo_labels'),
-                        help='Input directory containing JSON files')
-    parser.add_argument('--output', type=str, 
-                        default=str(project_root / 'src' / 'poses'),
-                        help='Output directory to save YAML files')
-    parser.add_argument('--intrinsics', type=str, 
-                        default=str(project_root / 'src' / 'CAM_K.yaml'),
-                        help='Path to camera intrinsics file')
-    parser.add_argument('--schema', type=str, 
-                        default=None,
-                        help='Path to schema file for parsing JSON data')
+    # 加载配置文件
+    config_path = script_dir / 'pose_estimation_config.yaml'
+    config = load_config(str(config_path))
     
-    args = parser.parse_args()
+    # 从配置文件读取参数并解析为绝对路径
+    input_dir = script_dir / config.get('input_dir', '../src/pseudo_labels')
+    output_dir = script_dir / config.get('output_dir', '../src/poses')
+    intrinsics_path = script_dir / config.get('intrinsics_path', '../src/CAM_K.yaml')
+    schema_path = script_dir / config.get('schema_path') if config.get('schema_path') else None
     
-    input_dir = Path(args.input)
-    output_dir = Path(args.output)
-    intrinsics_path = Path(args.intrinsics)
-    schema_path = Path(args.schema) if args.schema else None
+    # 更新图像尺寸
+    global IMG_WIDTH, IMG_HEIGHT
+    image_size = config.get('image_size', {})
+    IMG_WIDTH = image_size.get('width', 400)
+    IMG_HEIGHT = image_size.get('height', 225)
     
-    # Load schema if provided
+    # 加载 schema（如果提供）
     schema = None
     if schema_path:
         schema = load_schema(schema_path)
         if schema:
-            print(f"Loaded schema from: {schema_path}")
-            print(f"Schema format: {schema.get('format_name', 'unknown')}")
-            print(f"Schema structure: {schema.get('structure', 'unknown')}")
+            print(f"从 {schema_path} 加载 schema")
+            print(f"Schema 格式: {schema.get('format_name', 'unknown')}")
+            print(f"Schema 结构: {schema.get('structure', 'unknown')}")
         else:
-            print(f"Warning: Failed to load schema from {schema_path}")
+            print(f"警告: 无法从 {schema_path} 加载 schema")
     
-    print(f"Script directory: {script_dir}")
-    print(f"Project root: {project_root}")
-    print(f"Processing directory: {input_dir}")
-    print(f"Output directory: {output_dir}")
-    print(f"Camera intrinsics path: {intrinsics_path}")
-    print(f"Schema path: {schema_path}")
-    print(f"Input directory exists: {input_dir.exists()}")
-    print(f"Intrinsics file exists: {intrinsics_path.exists()}")
+    print(f"脚本目录: {script_dir}")
+    print(f"项目根目录: {project_root}")
+    print(f"处理目录: {input_dir}")
+    print(f"输出目录: {output_dir}")
+    print(f"相机内参路径: {intrinsics_path}")
+    print(f"Schema 路径: {schema_path}")
+    print(f"图像尺寸: {IMG_WIDTH}x{IMG_HEIGHT}")
+    print(f"输入目录存在: {input_dir.exists()}")
+    print(f"内参文件存在: {intrinsics_path.exists()}")
     
     if input_dir.exists() and intrinsics_path.exists():
         process_directory(input_dir, output_dir, intrinsics_path, schema)

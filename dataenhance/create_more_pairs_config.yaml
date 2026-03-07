@@ -1,0 +1,20 @@
+# =================== 数据增强配置文件 ===================
+
+# 输入输出目录
+input_root: "../src"
+output_root: "../src/enhanced_labels"
+
+# 相机内参文件路径
+intrinsics_path: "../src/CAM_K.yaml"
+
+# Schema文件路径
+input_schema_path: "../Schema/MeshVisiblePoints.json"
+output_schema_path: "../Schema/MeshVisiblePoints.json"
+
+# 目标窗口尺寸
+window_size:
+  width: 400
+  height: 225
+
+# 处理配置
+min_points: 4  # 位姿估计所需最小点数
