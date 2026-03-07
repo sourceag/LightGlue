@@ -1,0 +1,4 @@
+# 文件名提纯配置文件
+
+# 输入目录路径（相对于脚本目录或绝对路径）
+input_dir: "../src/photo/3_liver/segment2_2"

@@ -12,17 +12,17 @@ annotation_schema: "Schema/ManualAnnotation.json"
 output_schema: "Schema/ManualAnnotation.json"
 
 directories:
-  - images: "photo/2_liver/CT后 脏面"
-    annotations: "enhanced_pig2/脏面CT后left"
-    output: "enhanced_json_pig2/脏面CT后left.json"
-  - images: "photo/2_liver/CT前 脏面"
-    annotations: "enhanced_pig2/脏面CT前left"
-    output: "enhanced_json_pig2/脏面CT前left.json"
-  - images: "photo/2_liver/CT前 脏面2"
-    annotations: "enhanced_pig2/脏面CT前left 2"
-    output: "enhanced_json_pig2/脏面CT前left 2.json"
+  - images: "photo/3_liver/segment1"
+    annotations: "build/pig3/segment1"
+    output: "pig3/segment1"
+  - images: "photo/3_liver/segment2"
+    annotations: "build/pig3/segment2"
+    output: "pig3/segment2"
+  # - images: "photo/3_liver/segment2_2"
+  #   annotations: "build/pig3/before_ct2"
+  #   output: "pig3/before_ct2"
 
 max_num_keypoints: 2048
 
 # 点云文件路径
-point_cloud_path: "src/2nd_norm/Liver.obj"
+point_cloud_path: "src/3rd_norm/Liver.obj"
