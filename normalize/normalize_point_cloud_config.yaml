@@ -1,8 +1,8 @@
 # =================== 点云归一化配置文件 ===================
 
 # 输入输出目录
-input_dir: "../src/1st_obj_files"
-output_dir: "../src/1st_norm"
+input_dir: "../src/10th_obj_files"
+output_dir: "../src/10th_norm"
 
 # 归一化配置
 normalize_method: "bbox"  # 归一化方法：bbox（包围盒）

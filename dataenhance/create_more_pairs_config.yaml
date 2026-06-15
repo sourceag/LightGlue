@@ -1,8 +1,8 @@
 # =================== 数据增强配置文件 ===================
 
 # 输入输出目录
-input_root: "../src/pig7"
-output_root: "../src/enhanced_pig7"
+input_root: "../src/pig9"
+output_root: "../src/enhanced_pig9"
 
 # 相机内参文件路径
 intrinsics_path: "../src/CAM_K.yaml"
@@ -20,4 +20,4 @@ window_size:
 min_points: 4  # 位姿估计所需最小点数
 
 # 点云文件路径
-point_cloud_path: "../src/7th_norm/Liver.obj"  # 点云文件路径
+point_cloud_path: "../src/9th_norm/Liver.obj"  # 点云文件路径

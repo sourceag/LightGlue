@@ -196,16 +196,27 @@ def load_annotations(annotation_path: Path, schema: Dict) -> Tuple[Optional[List
     return annotations, img_size, data
 
 def get_image_pairs(image_paths: List[Path]) -> List[Tuple[Path, Path, str]]:
-    """生成图片对，每个图片和它的前后图片配对"""
+    """生成图片对，每个图片和它的前后图片配对，最大距离为10，每次最多生成两对"""
     pairs = []
+    max_distance = 10
     for i in range(len(image_paths)):
         source_img = image_paths[i]
-        if i < len(image_paths) - 1:
-            target_img_next = image_paths[i + 1]
-            pairs.append((source_img, target_img_next, 'next'))
-        if i > 0:
-            target_img_prev = image_paths[i - 1]
-            pairs.append((source_img, target_img_prev, 'prev'))
+        next_pairs_count = 0
+        prev_pairs_count = 0
+        
+        # 生成后续图片对，距离1-10，最多1对
+        for distance in range(1, max_distance + 1):
+            if i + distance < len(image_paths) and next_pairs_count < 1:
+                target_img_next = image_paths[i + distance]
+                pairs.append((source_img, target_img_next, f'next_{distance}'))
+                next_pairs_count += 1
+        
+        # 生成前序图片对，距离1-10，最多1对
+        for distance in range(1, max_distance + 1):
+            if i - distance >= 0 and prev_pairs_count < 1:
+                target_img_prev = image_paths[i - distance]
+                pairs.append((source_img, target_img_prev, f'prev_{distance}'))
+                prev_pairs_count += 1
     return pairs
 
 def normalize_coords(coords: Union[List[float], np.ndarray], width: int, height: int) -> List[float]:
@@ -529,25 +540,24 @@ def process_directory(dir_config: Dict[str, str]) -> None:
     
     print(f'Found {len(source_images)} images with original annotations')
     
-    # 生成图片对：从有原始标注的图片到邻近未标注的图片
+    # 生成图片对：从有标注的图片到邻近未标注的图片
+    # annotations 目录下的所有标注数据都作为源图片（包括原始标注和伪标签）
+    all_pairs = get_image_pairs(image_paths)
     image_pairs = []
-    for img_path in source_images:
-        img_num = int(img_path.name.replace('.jpg', ''))
+    
+    # 过滤出源图片有标注且目标图片没有标注的配对
+    for source_img_path, target_img_path, _ in all_pairs:
+        source_ann_path, source_ann_type = get_annotation_for_image(source_img_path)
+        target_ann_path, _ = get_annotation_for_image(target_img_path)
         
-        # 生成前后相邻的图片对
-        for delta in [-1, 1]:
-            target_num = img_num + delta
-            target_img_name = f'{target_num:04d}.jpg'
-            target_img_path = img_path.parent / target_img_name
-            
-            if target_img_path.exists():
-                # 检查目标图片是否已有标注
-                target_ann_path, _ = get_annotation_for_image(target_img_path)
-                if not target_ann_path:
-                    image_pairs.append((img_path, target_img_path))
-        
-        # 处理每对图片
-        for source_img_path, target_img_path in image_pairs:
+        # 只要源图片有标注（包括原始标注和伪标签），且目标图片没有标注，就添加到处理列表
+        if source_ann_path and not target_ann_path:
+            image_pairs.append((source_img_path, target_img_path))
+    
+    print(f'Generated {len(image_pairs)} valid image pairs')
+    
+    # 处理每对图片
+    for source_img_path, target_img_path in image_pairs:
             source_ann_path, source_ann_type = get_annotation_for_image(source_img_path)
             target_ann_path, target_ann_type = get_annotation_for_image(target_img_path)
             
