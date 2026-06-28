@@ -210,7 +210,8 @@ def main():
         yaml.dump(bbox_params, f, default_flow_style=False, allow_unicode=True)
     print(f"Saved bounding box parameters to {bbox_path}")
     
-    # 归一化并保存每个点云
+    # 归一化并保存每个点云，同时收集每个文件的范围信息
+    per_file_ranges = []
     for obj_path, points, other_lines in obj_files:
         # 计算相对路径
         relative_path = obj_path.relative_to(input_dir)
@@ -219,8 +220,25 @@ def main():
         # 归一化点云
         normalized_points = normalize_points(points, bbox, target_range)
         
+        # 计算归一化后该文件的包围盒（各轴数据范围）
+        file_bbox = calculate_bbox(normalized_points)
+        per_file_ranges.append({
+            'file': str(relative_path.as_posix()),
+            'num_points': len(normalized_points),
+            'x_range': [file_bbox['min'][0], file_bbox['max'][0]],
+            'y_range': [file_bbox['min'][1], file_bbox['max'][1]],
+            'z_range': [file_bbox['min'][2], file_bbox['max'][2]],
+        })
+        
         # 保存归一化后的点云（包含法向量、面片等信息）
         save_obj_file(output_path, normalized_points, other_lines)
+    
+    # 将每个文件的范围信息加入 bbox_params
+    bbox_params['per_file_ranges'] = per_file_ranges
+
+    # 重新写入 YAML（补充 per_file_ranges）
+    with open(bbox_path, 'w', encoding='utf-8') as f:
+        yaml.dump(bbox_params, f, default_flow_style=False, allow_unicode=True)
     
     print(f"\nNormalization completed! Processed {len(obj_files)} files.")
 
