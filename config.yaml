@@ -12,15 +12,15 @@ annotation_schema: "Schema/ManualAnnotation.json"
 output_schema: "Schema/ManualAnnotation.json"
 
 directories:
-  - images: "photo/9_liver/segment2"
-    annotations: "build/pig9/segment2"
-    output: "pig9/segment2"
-#  - images: "photo/8_liver/segment2"
-#    annotations: "build/pig8/segment2"
-#    output: "pig8/segment2"
-  # - images: "photo/7_liver/segment2_2"
-  #   annotations: "build/pig7/segment2_2"
-  #   output: "pig7/segment2_2"
+  # - images: "photo/3_liver/segment1"
+  #   annotations: "build/pig3/segment1"
+  #   output: "pig3/segment1"
+  # - images: "photo/3_liver/segment2"
+  #   annotations: "build/pig3/segment2"
+  #   output: "pig3/segment2"
+  - images: "photo/3_liver/segment2_2"
+    annotations: "build/pig3/segment2_2"
+    output: "pig3/segment2_2"
   # - images: "photo/7_liver/segment2_3"
   #   annotations: "build/pig7/segment2_3"
   #   output: "pig7/segment2_3"
@@ -28,4 +28,4 @@ directories:
 max_num_keypoints: 2048
 
 # 点云文件路径
-point_cloud_path: "src/9th_norm/Liver.obj"
+point_cloud_path: "src/3rd_norm/Liver.obj"

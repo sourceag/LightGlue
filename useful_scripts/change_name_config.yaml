@@ -1,4 +1,4 @@
 # 文件名提纯配置文件
 
 # 输入目录路径（相对于脚本目录或绝对路径）
-input_dir: "../src/poses/pig9/segment2"
+input_dir: "../src/build/pig3/segment2_2"
