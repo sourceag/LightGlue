@@ -1,15 +1,11 @@
 import os
-import yaml
 import re
 from pathlib import Path
 
-def load_config(config_path: str = 'change_name_config.yaml') -> dict:
-    """
-    加载并解析 YAML 配置文件。
-    """
-    with open(config_path, 'r', encoding='utf-8') as f:
-        config = yaml.safe_load(f)
-    return config
+# ==================== 配置 ====================
+INPUT_DIR = "../src/build/pig10/segment2"
+# ============================================
+
 
 def extract_four_digits(filename: str) -> str:
     """
@@ -106,25 +102,8 @@ def main():
     """
     script_dir = Path(__file__).parent
     
-    # 加载配置文件
-    config_path = script_dir / 'change_name_config.yaml'
-    
-    if not config_path.exists():
-        print(f"错误：配置文件不存在: {config_path}")
-        print("请创建配置文件 change_name_config.yaml，内容如下:")
-        print("input_dir: \"path/to/your/directory\"")
-        return
-    
-    config = load_config(str(config_path))
-    
-    # 获取输入目录
-    input_dir_str = config.get('input_dir', '')
-    if not input_dir_str:
-        print("错误：配置文件中未指定 input_dir")
-        return
-    
-    # 支持相对路径（相对于脚本目录）
-    input_dir = script_dir / input_dir_str
+    # 解析输入目录（支持相对路径，相对于脚本目录）
+    input_dir = (script_dir / INPUT_DIR).resolve()
     
     print(f"输入目录: {input_dir}")
     
