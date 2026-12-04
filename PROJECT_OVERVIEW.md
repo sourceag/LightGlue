@@ -39,11 +39,35 @@ LightGlue/
 
 ## 3. 项目流程
 
-### 3.1 伪标签生成流程
+整个流程的目标：每个视频分段只人工标注少量帧，最终得到**每一帧**的 2D-3D 伪标签和相机位姿。各步骤对应的脚本、配置文件和目录见 README 的「处理流程」。
+
+### 3.1 点云归一化（`normalize/normalize_point_cloud.py`）
+
+1. 加载 `normalize_point_cloud_config.yaml` 中 `input_dir` 下的所有 OBJ 文件
+2. 对所有点云取共同包围盒，以包围盒中心为原点，把最长边等比缩放到 `target_range`（默认 [-1, 1]）
+3. 把归一化后的网格写入 `output_dir`，并保存 `bbox_params.yaml`
+
+### 3.2 人工标注（手工，仓库外）
+
+1. 每个分段挑少量帧，在图像上点一个像素、在肝网格上点对应顶点，每帧约 10 对
+2. 按 `Schema/ManualAnnotation.json` 的格式保存为 `src/pigN/segmentX/<帧号>.json`
+
+### 3.3 人工标注加密（`dataenhance/create_more_pairs.py`）
+
+1. 加载 `create_more_pairs_config.yaml`，读取相机内参和 Schema
+2. 遍历 `input_root` 下的每个标注 JSON，取其中的 2D-3D 对应点
+3. 用 `solvePnPRansac` 估计该帧位姿，再把整个肝脏点云投影到图像上，取落在图像内的点作为标签
+4. 保存到 `output_root`，每帧从约 10 对加密为数千对
+
+### 3.4 并入源标注目录（手工）
+
+- 把 `src/enhanced_pigN/segmentX/` 中的标签改名为四位帧号（`13.json` → `0013.json`），放入 `src/build/pigN/segmentX/`
+
+### 3.5 伪标签传播（`generate_pseudo_labels.py`）
 
 1. **配置和数据加载**
    - 加载 `config.yaml` 配置文件
-   - 加载相机内参和3D点云模型
+   - 加载相机内参和 3D 点云模型（`point_cloud_path`）
    - 加载标注格式 Schema
 
 2. **初始化组件**
@@ -51,11 +75,11 @@ LightGlue/
    - 初始化 LightGlue 特征匹配器
 
 3. **遍历处理目录**
-   - 处理配置文件中定义的每个目录
-   - 收集有原始标注的图片作为源图片
+   - 处理 `directories` 中定义的每个目录
+   - 收集 `annotations` 目录下已有标注的帧作为源图片
 
 4. **生成图片对**
-   - 为每个源图片生成与相邻图片的配对（前一张和后一张）
+   - 每张图片与其前一张、后一张各配一对，只保留「源图有标注、目标图无标注」的配对
 
 5. **特征匹配**
    - 对每对图片提取特征并匹配
@@ -65,13 +89,14 @@ LightGlue/
    - 根据源图片的标注和特征匹配结果生成目标图片的伪标签
 
 7. **点云投影优化**
-   - 使用相机内参和3D点云，通过位姿估计将3D点投影到2D图像
-   - 优化伪标签，提高准确性
+   - 使用相机内参和 3D 点云，通过位姿估计将 3D 点投影到 2D 图像
+   - 以落在图像内的投影点作为最终伪标签，提高准确性
 
 8. **保存伪标签**
-   - 将生成的伪标签保存为JSON文件
+   - 将生成的伪标签保存为 JSON 文件，与源标注放在同一目录（`src/build/`）
+   - 每次运行只向相邻帧传播一步，反复运行直到整段每一帧都有标签
 
-### 3.2 位姿估计流程
+### 3.6 位姿估计流程（`useful_scripts/pose_estimation.py`）
 
 1. **配置加载**
    - 加载 `pose_estimation_config.yaml` 配置文件
@@ -127,52 +152,71 @@ LightGlue/
 
 ## 5. 使用方法
 
-### 5.1 生成伪标签
+按「项目流程」的顺序执行，下面以 pig10 的 segment2 为例。
 
-1. **准备数据**
-   - 确保 `src/photo/` 下有内镜图像，`config.yaml` 中 `directories` 各项的 `annotations` 目录下有少量帧的人工标注
-   - 确保 `src/CAM_K.yaml` 存在相机内参文件
-   - 确保 `config.yaml` 中 `point_cloud_path` 指向的点云文件存在（默认 `src/10th_norm/Liver.obj`，由 `normalize/normalize_point_cloud.py` 生成）
+### 5.1 准备数据
 
-2. **配置参数**
-   - 编辑 `config.yaml` 文件，设置合适的参数
+- 内镜图像放在 `src/photo/10_liver/segment2/`，器官网格放在 `src/10th_obj_files/`
+- 确保 `src/CAM_K.yaml` 存在相机内参文件
 
-3. **运行伪标签生成**
+### 5.2 点云归一化
+
+1. 编辑 `normalize/normalize_point_cloud_config.yaml`，把 `input_dir` / `output_dir` 设为 `../src/10th_obj_files` / `../src/10th_norm`
+2. 运行
+
+   ```powershell
+   python .\normalize\normalize_point_cloud.py
+   ```
+
+### 5.3 人工标注（手工）
+
+- 在分段里挑少量帧，为每帧标注约 10 对「图像像素 ↔ 肝网格顶点」
+- 按 `Schema/ManualAnnotation.json` 的格式保存为 `src/pig10/segment2/<帧号>.json`（`2d` 为归一化坐标，`3d` 为归一化点云坐标）
+
+### 5.4 加密人工标注
+
+1. 编辑 `dataenhance/create_more_pairs_config.yaml`，把 `input_root` / `output_root` 设为 `../src/pig10` / `../src/enhanced_pig10`，`point_cloud_path` 指向归一化后的肝脏点云
+2. 运行
+
+   ```powershell
+   python .\dataenhance\create_more_pairs.py
+   ```
+
+### 5.5 并入源标注目录（手工）
+
+- 把 `src/enhanced_pig10/segment2/` 中的 JSON 复制到 `src/build/pig10/segment2/`，再把文件名统一为四位帧号（`13.json` → `0013.json`）：
+
+   ```powershell
+   python .\useful_scripts\uniform_name.py -i src/build/pig10/segment2
+   ```
+
+### 5.6 伪标签传播
+
+1. 编辑 `config.yaml`：`images` 设为 `photo/10_liver/segment2`，`annotations` 设为 `build/pig10/segment2`，`output` 设为 `pig10/segment2`，并把 `output_dir` 设为 `src/build`（与 `annotations` 同一目录）
+2. 在**仓库根目录**反复运行（该脚本的路径都相对于当前工作目录）：
 
    ```powershell
    python .\generate_pseudo_labels.py
    ```
-   该脚本的路径都相对于当前工作目录，必须在仓库根目录运行。
 
-4. **查看结果**
-   - 生成的伪标签保存在 `output_dir` 下各 `output` 子目录中（默认 `src/pseudo_labels/<output>/`）
+3. 每次运行向已有标注的两侧各推进一帧，日志末尾会打印 `Annotation coverage`；重复运行直到覆盖率达到 100%
 
-### 5.2 估计相机位姿
+### 5.7 估计相机位姿
 
-1. **准备数据**
-   - 确保已生成伪标签（运行 `generate_pseudo_labels.py`）
-
-2. **配置参数**
-   - 编辑 `useful_scripts/pose_estimation_config.yaml` 文件，设置合适的参数
-
-3. **运行位姿估计**
+1. 编辑 `useful_scripts/pose_estimation_config.yaml`，把 `input_dir` / `output_dir` 设为 `../src/build/pig10/segment2` / `../src/poses/pig10/segment2`
+2. 运行
 
    ```powershell
    python .\useful_scripts\pose_estimation.py
    ```
 
-4. **查看结果**
-   - 生成的位姿文件保存在 `output_dir` 下（默认 `../src/poses/pig10/segment2`）
-
-### 5.3 其他工具
+### 5.8 其他工具
 
 | 工具 | 命令 | 说明 |
 |---|---|---|
-| 点云归一化 | `python .\normalize\normalize_point_cloud.py` | 读取 `normalize/normalize_point_cloud_config.yaml`，把 `Nth_obj_files/` 下的器官 OBJ 归一化到 `Nth_norm/` |
-| 数据增强 | `python .\dataenhance\create_more_pairs.py` | 读取 `dataenhance/create_more_pairs_config.yaml`，对人工标注做位姿估计 + 点云投影，输出加密后的标签 |
 | 标注转 mask | `python .\label_to_mask.py` | 读取 `mask_config.yaml`，把 labelme 格式的 JSON 标注转换为分割 mask |
 
-这些脚本的配置路径都相对于脚本自身所在目录解析。
+除 `generate_pseudo_labels.py` 外，脚本的配置路径都相对于脚本自身所在目录解析。
 
 ## 6. 技术细节
 
