@@ -87,7 +87,7 @@ LightGlue/
 
 ## 环境安装
 
-- Python 3.10 及以上（仓库自带的 `.venv` 为 Python 3.13）
+- Python 3.11 及以上（`requirements.txt` 中的固定版本要求 3.11+；仓库自带的 `.venv` 为 Python 3.13）
 - 依赖固定在 `requirements.txt`（PyTorch 2.10，CUDA 13.0 构建）；没有 GPU 时 `device: auto` 会回退到 CPU
 
 ```bash
