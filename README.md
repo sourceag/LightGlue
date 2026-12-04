@@ -6,16 +6,30 @@
 
 ## 处理流程
 
-| 步骤 | 脚本 | 配置文件 | 输入 → 输出 |
-|---|---|---|---|
-| ① 点云归一化 | `normalize/normalize_point_cloud.py` | `normalize/normalize_point_cloud_config.yaml` | `src/Nth_obj_files/*.obj` → `src/Nth_norm/*.obj` + `bbox_params.yaml` |
-| ② 伪标签生成 | `generate_pseudo_labels.py` | `config.yaml` | 内镜图像 + 人工标注 → 每帧伪标签 JSON |
-| ③ 位姿估计 | `useful_scripts/pose_estimation.py` | `useful_scripts/pose_estimation_config.yaml` | 每帧标签 JSON → `src/poses/**/*.yaml`（R、t） |
-| ④ 数据增强 | `dataenhance/create_more_pairs.py` | `dataenhance/create_more_pairs_config.yaml` | 人工标注 JSON → 点云投影加密后的标签 JSON |
+整个流程的目标：每个视频分段只人工标注少量帧，最终得到**每一帧**的 2D-3D 伪标签和相机位姿。
 
-② 的核心逻辑：用 DISK 提取特征、LightGlue 匹配相邻帧；把有标注帧上的每个标注点吸附到距离最近的匹配关键点，从而得到相邻帧上的对应点（2D-3D 对应随之传播）。若对应点不少于 `min_pseudo_labels`（默认 10），则用 `solvePnPRansac` 估计相邻帧的位姿，再把整个肝脏点云投影到该帧上，以落在图像内的投影点作为最终伪标签；位姿估计或投影失败、投影点不足时，退回使用匹配得到的标签。
+```
+src/Nth_obj_files/*.obj ──① 归一化──▶ src/Nth_norm/*.obj（后面投影用的点云）
 
-④ 对人工标注帧做同样的「位姿估计 + 点云投影」，把每帧只有十个左右点的人工标注加密为数千个点。
+少量帧 ──② 人工标注──▶ src/pigN/segmentX/NN.json          每帧约 10 对
+       ──③ 加密─────▶ src/enhanced_pigN/segmentX/NN.json  每帧数千对
+       ──④ 改名并入─▶ src/build/pigN/segmentX/NNNN.json
+       ──⑤ 传播─────▶ src/build/pigN/segmentX/ 其余每一帧  反复运行，每次向两侧各推进一帧
+       ──⑥ 位姿─────▶ src/poses/pigN/segmentX/NNNN.yaml   R、t
+```
+
+| 步骤 | 类型 | 脚本 / 操作 | 配置文件 | 输入 → 输出 |
+|---|---|---|---|---|
+| ① 点云归一化 | 脚本 | `normalize/normalize_point_cloud.py` | `normalize/normalize_point_cloud_config.yaml` | `src/Nth_obj_files/*.obj` → `src/Nth_norm/*.obj` + `bbox_params.yaml` |
+| ② 人工标注 | 手工（仓库外） | 每个分段挑少量帧，在图像上点一个像素、在肝网格上点对应顶点 | — | → `src/pigN/segmentX/NN.json`（ManualAnnotation 格式，每帧约 10 对） |
+| ③ 人工标注加密 | 脚本 | `dataenhance/create_more_pairs.py` | `dataenhance/create_more_pairs_config.yaml` | `src/pigN/` 的人工标注 → `src/enhanced_pigN/`（每帧数千对） |
+| ④ 并入源标注目录 | 手工 | 把加密后的标签改为四位帧号（`13.json` → `0013.json`），放入 `src/build/pigN/segmentX/` | — | → `src/build/pigN/segmentX/` |
+| ⑤ 伪标签传播 | 脚本（反复运行） | `generate_pseudo_labels.py` | `config.yaml` | `src/photo/` 的图像 + `src/build/` 中已有标注的帧 → `src/build/` 中相邻帧的标签 |
+| ⑥ 位姿估计 | 脚本 | `useful_scripts/pose_estimation.py` | `useful_scripts/pose_estimation_config.yaml` | `src/build/` 每帧标签 JSON → `src/poses/pigN/segmentX/*.yaml`（R、t） |
+
+③ 对每个有人工标注的帧做「`solvePnPRansac` 求位姿 → 把整个肝脏点云投影到图像上」，取落在图像内的投影点作为标签，把每帧十个左右的点加密为数千个点，为 ⑤ 提供足够多的源标签。
+
+⑤ 的核心逻辑：对每一对「有标注的帧 → 相邻的无标注帧」，用 DISK 提取特征、LightGlue 匹配两帧；把源帧上的每个标签点吸附到距离最近的匹配关键点，从而得到目标帧上的对应点（2D-3D 对应随之传播）。若对应点不少于 `min_pseudo_labels`（默认 10），则用 `solvePnPRansac` 估计目标帧的位姿，再把整个肝脏点云投影到该帧上，以落在图像内的投影点作为最终伪标签；位姿估计或投影失败、投影点不足时，退回使用匹配得到的标签。每次运行只向相邻帧传播一跳，所以要把 `annotations` 和输出都配到 `src/build/`，反复运行直到整段每一帧都有标签。
 
 辅助脚本：
 
@@ -34,13 +48,13 @@ LightGlue/
 ├── lightglue/                   # 上游 LightGlue 推理代码
 ├── Schema/                      # 标签 JSON 格式定义（ManualAnnotation.json / MeshVisiblePoints.json）
 ├── normalize/                   # ① 点云归一化
-├── dataenhance/                 # ④ 数据增强
-├── useful_scripts/              # ③ 位姿估计、文件重命名工具
+├── dataenhance/                 # ③ 人工标注加密
+├── useful_scripts/              # ⑥ 位姿估计、文件重命名工具（④）
 ├── Docs/                        # 按模块拆分的详细文档
 ├── assets/                      # 上游 README 用图
 ├── src/                         # 数据目录（已 gitignore，需本地准备）
-├── generate_pseudo_labels.py    # ② 伪标签生成主脚本
-├── config.yaml                  # ② 的配置
+├── generate_pseudo_labels.py    # ⑤ 伪标签传播主脚本
+├── config.yaml                  # ⑤ 的配置
 ├── label_to_mask.py             # labelme 标注 → mask
 ├── mask_config.yaml             # label_to_mask 的配置
 ├── main.py / test_pose.py / simple_test.py / benchmark.py
@@ -57,12 +71,12 @@ LightGlue/
 |---|---|
 | `src/photo/N_liver/segmentX/*.jpg` | 内镜图像，按猪编号（1～10）和视频分段组织；处理时统一缩放到 225×400（高×宽） |
 | `src/Nth_obj_files/*.obj` | 每头猪各器官的原始网格：肝脏、门静脉、肝静脉、胆囊、下腔静脉等 |
-| `src/Nth_norm/*.obj`、`bbox_params.yaml` | 归一化到 [-1, 1] 的网格及包围盒参数；标签中的 `3d` 坐标都在这个坐标系下 |
-| `src/pigN/segmentX/*.json` | 少量帧的人工标注（ManualAnnotation 格式，每帧十个左右的点） |
-| `src/build/pigN/segmentX/*.json` | 流程产出的每帧标签（含伪标签，每帧数千个点）；`config.yaml` 当前把它作为 `annotations` 目录，位姿估计默认也从这里读取 |
-| `src/pseudo_labels/` | `generate_pseudo_labels.py` 的默认输出目录（当前为空） |
-| `src/enhanced_pigN/segmentX/*.json` | ④ 数据增强的输出：人工标注经点云投影加密后的标签 |
-| `src/poses/pigN/segmentX/*.yaml` | 每帧相机位姿（旋转矩阵 R、平移向量 t） |
+| `src/Nth_norm/*.obj`、`bbox_params.yaml` | ① 归一化到 [-1, 1] 的网格及包围盒参数；标签中的 `3d` 坐标都在这个坐标系下 |
+| `src/pigN/segmentX/*.json` | ② 少量帧的人工标注（ManualAnnotation 格式，每帧十个左右的点） |
+| `src/enhanced_pigN/segmentX/*.json` | ③ 的输出：人工标注经位姿估计 + 点云投影加密后的标签（每帧数千个点），需经 ④ 改名并入 `src/build/` |
+| `src/build/pigN/segmentX/*.json` | ⑤ 伪标签传播的源标注目录兼输出目录：④ 并入的加密标注 + ⑤ 传播生成的伪标签，最终每帧一个 JSON（每帧数千个点）；位姿估计默认从这里读取 |
+| `src/pseudo_labels/` | `generate_pseudo_labels.py` 配置文件里的默认输出目录；实际流程中把输出配到 `src/build/`（见 ⑤），此目录为空 |
+| `src/poses/pigN/segmentX/*.yaml` | ⑥ 每帧相机位姿（旋转矩阵 R、平移向量 t） |
 | `src/CAM_K.yaml` | 相机内参 `fx, fy, cx, cy`；所有图像共用一组，畸变按 0 处理 |
 
 几条约定：
@@ -86,23 +100,36 @@ python -m pip install -e .
 
 ## 使用方法
 
-1. **准备数据**：按上表把图像、网格、标注放到 `src/` 下，并确认 `src/CAM_K.yaml` 存在。
-2. **归一化点云**（已有 `src/Nth_norm/` 时可跳过）：修改 `normalize/normalize_point_cloud_config.yaml` 中的 `input_dir` / `output_dir`，然后运行
+按「处理流程」的顺序执行，下面以 pig10 的 segment2 为例。
+
+1. **准备数据**：把内镜图像放到 `src/photo/10_liver/segment2/`，器官网格放到 `src/10th_obj_files/`，并确认 `src/CAM_K.yaml` 存在。
+2. **① 归一化点云**（已有 `src/10th_norm/` 时可跳过）：把 `normalize/normalize_point_cloud_config.yaml` 的 `input_dir` / `output_dir` 设为 `../src/10th_obj_files` / `../src/10th_norm`，然后运行
    ```bash
    python normalize/normalize_point_cloud.py
    ```
-3. **生成伪标签**：在 `config.yaml` 中设置 `directories`（每项含 `images`、`annotations`、`output`）和 `point_cloud_path`，然后在**仓库根目录**运行
+3. **② 人工标注**：在分段里挑少量帧，为每帧标注约 10 对「图像像素 ↔ 肝网格顶点」，按 `Schema/ManualAnnotation.json` 的格式保存为 `src/pig10/segment2/<帧号>.json`（`2d` 为归一化坐标，`3d` 为归一化点云坐标）。
+4. **③ 加密人工标注**：把 `dataenhance/create_more_pairs_config.yaml` 的 `input_root` / `output_root` 设为 `../src/pig10` / `../src/enhanced_pig10`，`point_cloud_path` 指向归一化后的肝脏点云，然后运行
+   ```bash
+   python dataenhance/create_more_pairs.py
+   ```
+5. **④ 并入源标注目录**：把 `src/enhanced_pig10/segment2/` 中的 JSON 复制到 `src/build/pig10/segment2/`，再把文件名统一为四位帧号（`13.json` → `0013.json`）：
+   ```bash
+   python useful_scripts/uniform_name.py -i src/build/pig10/segment2
+   ```
+6. **⑤ 伪标签传播**：在 `config.yaml` 中把 `directories` 设为
+   ```yaml
+   - images: "photo/10_liver/segment2"
+     annotations: "build/pig10/segment2"
+     output: "pig10/segment2"
+   ```
+   并把 `output_dir` 设为 `"src/build"`（与 `annotations` 同一目录），然后在**仓库根目录**反复运行
    ```bash
    python generate_pseudo_labels.py
    ```
-   输出写到 `output_dir/<output>/`，每帧一个与图像同名的 JSON。
-4. **估计相机位姿**：修改 `useful_scripts/pose_estimation_config.yaml` 的 `input_dir` / `output_dir`，然后运行
+   每次运行向已有标注的两侧各推进一帧，日志末尾会打印 `Annotation coverage`；重复运行直到覆盖率达到 100%。
+7. **⑥ 位姿估计**：把 `useful_scripts/pose_estimation_config.yaml` 的 `input_dir` / `output_dir` 设为 `../src/build/pig10/segment2` / `../src/poses/pig10/segment2`，然后运行
    ```bash
    python useful_scripts/pose_estimation.py
-   ```
-5. **数据增强**（可选）：修改 `dataenhance/create_more_pairs_config.yaml`，然后运行
-   ```bash
-   python dataenhance/create_more_pairs.py
    ```
 
 `generate_pseudo_labels.py` 的路径都相对于当前工作目录，必须在仓库根目录运行；其余脚本从自身所在目录解析配置文件中的相对路径。
@@ -118,7 +145,7 @@ python -m pip install -e .
 | `min_pseudo_labels` | `10` | 保存一帧伪标签所需的最少点数 |
 | `max_num_keypoints` | `2048` | 每张图最多提取的特征点数 |
 | `point_cloud_path` | `src/10th_norm/Liver.obj` | 用于位姿估计与投影的肝脏点云 |
-| `src_dir` / `output_dir` | `src` / `src/pseudo_labels` | 数据根目录 / 输出根目录 |
+| `src_dir` / `output_dir` | `src` / `src/pseudo_labels` | 数据根目录 / 输出根目录；伪标签传播时把 `output_dir` 改为 `src/build`（见「使用方法」第 6 步） |
 | `annotation_schema` / `output_schema` | `Schema/ManualAnnotation.json` | 输入、输出标签 JSON 的格式定义 |
 | `directories` | — | 处理列表，每项包含 `images`（图像目录）、`annotations`（源标注目录）、`output`（输出子目录），分别相对 `src_dir` / `output_dir` |
 
@@ -154,7 +181,7 @@ t:
 ## 注意事项
 
 - **三处图像尺寸必须一致**：`config.yaml` 的 `resize_size`（高×宽 = 225×400）、`pose_estimation_config.yaml` 的 `image_size`（400×225）、`create_more_pairs_config.yaml` 的 `window_size`（400×225）。内参 `cx=200, cy=112.5` 也是按 400×225 给出的。
-- **伪标签每次只向相邻帧传播一步**：每帧最多与前一张、后一张各配一对，同一次运行内不会迭代扩散。需要覆盖更多帧时，把生成的标签并入 `annotations` 目录后再运行。
+- **伪标签每次运行只向相邻帧传播一步**：每帧最多与前一张、后一张各配一对，同一次运行内不会迭代扩散。因此要把 `output_dir` 配到 `src/build`（与 `annotations` 同一目录）反复运行，每次向已有标注的两侧各推进一帧，直到日志中的 `Annotation coverage` 达到 100%。
 - 位姿估计要求每帧至少 4 个 2D-3D 对应点；伪标签少于 `min_pseudo_labels` 的帧不会被保存。
 - 2D 归一化约定：点云投影路径和位姿估计按 `x / 宽`、`y / 高`；特征匹配传播路径按 `x / (宽 - 1)`、`y / (高 - 1)`，两者相差不超过 1 个像素。
 
