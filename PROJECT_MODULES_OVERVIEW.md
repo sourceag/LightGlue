@@ -22,6 +22,7 @@ LightGlue/
 ├── 📁 useful_scripts/          # 工具脚本（位姿估计等）
 ├── 📁 normalize/              # 点云归一化处理
 ├── 📁 dataenhance/            # 数据增强
+├── 📁 Docs/                   # 按模块拆分的详细文档
 ├── 📄 generate_pseudo_labels.py  # 伪标签生成主脚本
 ├── 📄 main.py                 # 简单示例脚本
 ├── 📄 label_to_mask.py        # 标注转mask
@@ -79,7 +80,7 @@ LightGlue/
 1. **配置加载** - 读取 `config.yaml` 配置
 2. **组件初始化** - 加载相机内参、3D点云、Schema格式
 3. **特征提取器** - 初始化 DISK 提取器 + LightGlue 匹配器
-4. **图像配对** - 为每张源图像生成与邻近图像的配对（距离1-10）
+4. **图像配对** - 每张图像与其前一张、后一张各配一对，只保留「源图有标注、目标图无标注」的配对；每次运行只向相邻帧传播一步，不会迭代扩散
 5. **特征匹配** - 对每对图像提取并匹配特征
 6. **伪标签生成** - 基于匹配结果生成目标图像的伪标签
 7. **点云投影优化** - 使用位姿估计和点云投影优化伪标签准确性
@@ -179,7 +180,9 @@ filter_threshold: 0.1            # 特征匹配阈值
 score_threshold: 0.6             # 分数阈值
 min_pseudo_labels: 10            # 最小伪标签数量
 max_num_keypoints: 2048          # 最大特征点数
-point_cloud_path: "src/Liver.obj"  # 点云文件路径
+point_cloud_path: "src/10th_norm/Liver.obj"  # 点云文件路径（用于位姿估计与投影）
+annotation_schema: "Schema/ManualAnnotation.json"  # 输入标注格式
+output_schema: "Schema/ManualAnnotation.json"      # 输出标注格式
 ```
 
 **useful_scripts/pose_estimation_config.yaml** - 位姿估计配置
@@ -223,7 +226,7 @@ point_cloud_path: "src/Liver.obj"  # 点云文件路径
 # 1. 准备数据
 - 放置医学图像到 src/ 目录
 - 准备相机内参文件 src/CAM_K.yaml
-- 准备3D点云模型 src/Liver.obj
+- 准备肝脏点云模型（`config.yaml` 的 `point_cloud_path`，默认 src/10th_norm/Liver.obj，由 normalize/ 脚本生成）
 
 # 2. 配置参数
 编辑 config.yaml
@@ -232,7 +235,7 @@ point_cloud_path: "src/Liver.obj"  # 点云文件路径
 python generate_pseudo_labels.py
 
 # 4. 查看结果
-输出保存在 src/pseudo_labels/
+输出保存在 config.yaml 的 output_dir 下（默认 src/pseudo_labels/<output>/）
 ```
 
 ### 流程2：估计相机位姿
@@ -298,12 +301,12 @@ python dataenhance/create_more_pairs.py
 ## 🔧 依赖项
 
 ```txt
-torch>=2.0          # PyTorch 深度学习框架
-lightglue           # LightGlue 核心库
-numpy               # 数值计算
-opencv-python       # 计算机视觉
-yaml                # 配置文件解析
-matplotlib          # 可视化（可选）
+torch / torchvision  # PyTorch 深度学习框架
+kornia               # LightGlue 依赖的图像处理库
+numpy                # 数值计算
+opencv-python        # 位姿估计、点云投影、mask 生成
+pyyaml               # 读取 YAML 配置与相机内参文件
+matplotlib           # 可视化（可选）
 ```
 
 ---
