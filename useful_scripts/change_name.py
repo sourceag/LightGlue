@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 # ==================== 配置 ====================
-INPUT_DIR = "../src/build/pig10/segment2"
+INPUT_DIR = "../src/photo/10_liver/segment2"
 # ============================================
 
 
